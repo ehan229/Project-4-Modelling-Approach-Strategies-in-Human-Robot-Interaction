@@ -5,6 +5,7 @@ import numpy as np
 from ultralytics import YOLO
 from yunet import YuNet
 from tqdm import tqdm
+import time
 
 def compute_center(x1, y1, x2, y2):
     """Return center (x, y) of a bounding box."""
@@ -22,11 +23,13 @@ def process_videos(videos_folder, output_folder, yolo_model_path, yunet_model_pa
     # Create output folder if it doesn't exist
     os.makedirs(output_folder, exist_ok=True)
 
-    videos = ["p10_01_f.mp4", "p10_01_s.mp4"]
-    for filename in videos:
-
+    # videos = ["p10_01_f.mp4", "p10_01_s.mp4"]
+    # for filename in videos:
     # Loop through all files in input folder
-    # for filename in os.listdir(videos_folder):
+    for filename in os.listdir(videos_folder):
+
+        time.sleep(300) # Sleep for 5 minutes to cool down machine
+
         if filename.lower().endswith(".mp4"):
             if filename.startswith("p01"):
                 continue
@@ -43,7 +46,13 @@ def process_videos(videos_folder, output_folder, yolo_model_path, yunet_model_pa
 
             total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
+            xc_prev = None
+            yc_prev = None
+
+            jump_threshold = 50  # Maximum allowed change in pixels between frames
+
             for _ in tqdm(range(total_frames), desc=f"Processing {filename}", unit="frame"):
+            # for _ in range(total_frames):
                 ret, frame_raw = cap.read()
                 frame = cv2.resize(frame_raw, None, fx=scale, fy=scale)
                 if not ret:
@@ -53,22 +62,37 @@ def process_videos(videos_folder, output_folder, yolo_model_path, yunet_model_pa
                 results = yolo_model.track(frame, verbose=False)
                 for result in results:
                     num_people = len([1 for b in result.boxes if int(b.cls[0]) == 0])
-                    if num_people > 1:
+                    if 0 < num_people <= 2:
                         for box in result.boxes:
-                            if int(box.cls[0]) == 0: #filter only people in the frame
-                            # if yolo_model.names[cls_id].lower() == "person": 
-                                track_id = int(box.id[0])
-                                conf = box.conf[0]
+                            if int(box.cls[0]) == 0: # Process only People 
                                 values = box.xyxy[0].tolist()
                                 x1, y1, x2, y2 = list(map(int, values))
                                 xc, yc = compute_center(x1, y1, x2, y2)
-                                if track_id != 1:
-                                    detections.append([frame_num, xc, yc])
 
-                                if display:
-                                    cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+                                # Once second person is seen, assign coordinates xc_prev and yc_prev
+                                if xc_prev is None and yc_prev is None:
+                                    if box.id[0] == 2:
+                                        xc_prev, yc_prev = xc, yc
+                                    else:
+                                        xc, yc = np.nan, np.nan
+                                else:
+                                    # Check that new coordinates don't jump around
+                                    distance = np.sqrt((xc - xc_prev)**2 + (yc - yc_prev)**2)
+                                    if distance < jump_threshold:
+                                        xc_prev, yc_prev = xc, yc
+                                        continue
+                                    else:
+                                        xc, yc = xc_prev, yc_prev
+                                    if display: cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 0, 0), 2)
                     else:
-                        detections.append([frame_num, np.nan, np.nan])
+                        xc, yc = xc_prev, yc_prev
+
+                    detections.append([frame_num, xc, yc])
+
+                    if display:
+                        if xc is not None:
+                            if not np.isnan(xc):
+                                cv2.circle(frame, (int(xc), int(yc)), 20, (0, 255, 0), 2)
 
                 # #Face detection
                 # faces = yunet_model.infer(frame)
