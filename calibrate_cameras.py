@@ -84,5 +84,5 @@ def calibrate_camera(images_path, camera_name="camera", display=False):
 
 if __name__ == "__main__":
 
-    image_folder = "calibration_images"
+    image_folder = "data/calibration_images"
     calibrate_camera(images_path=image_folder, camera_name="stereo_camera", display=False)
