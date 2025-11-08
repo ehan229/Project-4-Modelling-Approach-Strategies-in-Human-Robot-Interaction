@@ -28,8 +28,6 @@ def process_videos(videos_folder, output_folder, yolo_model_path, yunet_model_pa
     # Loop through all files in input folder
     for filename in os.listdir(videos_folder):
 
-        time.sleep(300) # Sleep for 5 minutes to cool down machine
-
         if filename.lower().endswith(".mp4"):
             if filename.startswith("p01"):
                 continue
@@ -39,6 +37,9 @@ def process_videos(videos_folder, output_folder, yolo_model_path, yunet_model_pa
 
             people_output_path = os.path.join(output_folder, f"{os.path.splitext(filename)[0]}_people.csv")
             face_output_path = os.path.join(output_folder, f"{os.path.splitext(filename)[0]}_face.csv")
+
+            if os.path.isfile(people_output_path):
+                continue
 
             cap = cv2.VideoCapture(video_path)
             frame_num = 0
@@ -118,6 +119,9 @@ def process_videos(videos_folder, output_folder, yolo_model_path, yunet_model_pa
             df = pd.DataFrame(detections, columns=["frame", "xc", "yc"])
             df.to_csv(people_output_path, index=False)
             print(f"Saved CSV: {people_output_path}")
+
+        # print("Sleep for 1 minutes to cool down machine")
+        # time.sleep(60)
 
 
 if __name__ == "__main__":
