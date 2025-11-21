@@ -1,0 +1,72 @@
+week1
+
+2025-11-04
+- Read the paper:
+    - Mavrogiannis et al., 2023 – core challenges of social robot navigation
+    - Yang et al., 2021 (CongreG8) – approach behaviours dataset
+    - Yang et al., 2025 (Electronics 14:3704) – proxemics modelling method
+
+2025-11-05
+- Learned MediaPipe Face Detector and DeepFace
+
+2025-11-07
+- Discussed the technical pipeline of our study based on relevant paper (Yang et al., 2025 (Electronics 14:3704))
+
+
+
+week2
+
+2025-11-11
+- checked the video dataset
+- read and understand the code and pipeline
+
+2025-11-12
+- rerun the analyse_video pipeline to generate the per-participant side and front camera CSV detection files
+- ISSUES: dataset from github repo is different from the one we got from the video dataset
+
+2025-11-13
+- Kalman Filter Debug
+        - Problem Description: During debugging of the Kalman filter, the function `kalman.correct()` raised the following error: (-215:Assertion failed) C.type() == type in function 'gemm'
+        - After inspecting matrix dtypes and shapes, it was found that:
+            - All Kalman filter matrices (`transitionMatrix`, `processNoiseCov`, `measurementMatrix`, etc.) were `float32`
+            - But `measurementNoiseCov` was unexpectedly `float64`
+        - Root Cause: Numpy automatically promotes the dtype when multiplying: np.eye(2, dtype=np.float32) * meas_noise_coef
+        - Solution: np.eye(2, dtype=np.float32) * meas_noise_coef.astype(np.float32)
+- write a new pipeline(trajectory_analysis_pipeline.ipynb) to process all participants
+
+2025-11-14
+- ran 2d kalman filter -> trianglulated -> 3d trajectories ppeline for all participants
+- TODO: to check if the 3d trajectories are reasonable
+- TODO: look for the approach type classification standard
+
+
+
+what we have done
+This project
+This project analyzes how newcomers approach and join a human–robot conversational group 
+by extracting 3D trajectories and non-verbal behavior cues from multi-view video recordings. 
+Using these features, we compare our participants’ behaviors with patterns from the CongreG8 dataset 
+and explore simple models—such as Social Force Models and Gaussian cost maps—
+to characterize newcomer behavior under different urgency levels.
+
+Now
+We are building a full pipeline that processes multi-view videos 
+into clean 3D human trajectories and behavioral features, 
+in order to analyze and model newcomer group-entry behavior in human–robot interaction.
+
+The pipeline first performs 2D keypoint extraction from multi-view video frames, 
+followed by camera-based undistortion and Kalman filtering to remove noise and ensure temporal smoothness.
+Filtered 2D points from the synchronized camera pair are then triangulated 
+using stereo geometry to obtain accurate 3D trajectories in the world coordinate system.
+
+From these reconstructed trajectories, 
+we extract dynamic behavioral features such as 
+walking paths, speeds, accelerations, body orientations, and head rotations.
+
+we rerun the analyse_video pipeline to get the results of people_detection
+and the results we obtained from the raw videos is different from the original results in github repo
+also the conditions included in the processed CSV files are fewer than those available in the raw videos
+
+
+尝试以robot坐标为(0,0,0)跑出各种需要extract的features，
+然后我们的设定是p1是一直站在左边的，虽然视频里面p09-02 p06-03有他侧开的片段，但是我们是相当于直接固定p1的3D坐标去做后面那些特征提取

@@ -30,7 +30,7 @@ def apply_2d_kalman(points, proc_noise_coef=0.0001, meas_noise_coef=10000):
                                        [0,0,1,0],
                                        [0,0,0,1]], np.float32)
     kalman.processNoiseCov = np.eye(4, dtype=np.float32) * proc_noise_coef
-    kalman.measurementNoiseCov = np.eye(2, dtype=np.float32) * meas_noise_coef
+    kalman.measurementNoiseCov = np.eye(2, dtype=np.float32) * np.float32(meas_noise_coef) # the original code is float64, which causes type error
 
     # Initialize
     kalman.statePre = np.array([[points[0,0]], [points[0,1]], [0], [0]], np.float32)
@@ -40,6 +40,14 @@ def apply_2d_kalman(points, proc_noise_coef=0.0001, meas_noise_coef=10000):
     for i in range(len(points)):
         prediction = kalman.predict()
         measurement = np.array([points[i]], dtype=np.float32).T
+        print("points[i]:", points[i], points[i].dtype)
+        print("measurement:", measurement.shape, measurement.dtype)
+        print("measurementMatrix:", kalman.measurementMatrix.shape, kalman.measurementMatrix.dtype)
+        print("transitionMatrix:", kalman.transitionMatrix.shape, kalman.transitionMatrix.dtype)
+        print("processNoiseCov:", kalman.processNoiseCov.shape, kalman.processNoiseCov.dtype)
+        print("measurementNoiseCov:", kalman.measurementNoiseCov.shape, kalman.measurementNoiseCov.dtype)
+        print("statePre:", kalman.statePre.shape, kalman.statePre.dtype)
+        print("statePost:", kalman.statePost.shape, kalman.statePost.dtype)
         correction = kalman.correct(measurement)
         filtered_points[i] = correction[:2].flatten()
     
@@ -60,6 +68,8 @@ def apply_3d_kalman(pts3D, proc_noise_coef=0.001, meas_noise_coef=0.1):
                                       [0,0,0,0,0,1]], np.float32)
     kalman.processNoiseCov = np.eye(6, dtype=np.float32) * proc_noise_coef
     kalman.measurementNoiseCov = np.eye(3, dtype=np.float32) * meas_noise_coef
+
+
     
     # Initialize
     kalman.statePre = np.array([[pts3D[0,0]], [pts3D[0,1]], [pts3D[0,2]], [0], [0], [0]], np.float32)
@@ -136,7 +146,7 @@ def plot_2D_data(pts_side, pts_side_filtered, pts_front, pts_front_filtered):
     plt.tight_layout()
     plt.show()
 
-def process_3d_data(participant, data_folder, filtered_data_folder):
+def process_3d_data(participant, data_folder, filtered_data_folder, p_coef_3d=0.001, m_coef_3d=0.1, save=True):
     # Load filtered data if available, otherwise use original data
     if os.path.exists(os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv")):
         cam_side = pd.read_csv(os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv"))
@@ -161,10 +171,21 @@ def process_3d_data(participant, data_folder, filtered_data_folder):
     P_side = K_SIDE @ np.hstack((R_m, T_m))
     
     pts4D = cv2.triangulatePoints(P_front, P_side, pts_front.T, pts_side.T)
-    pts3D = (pts4D[:3] / pts4D[3]).T
+    pts3D_original = (pts4D[:3] / pts4D[3]).T
+
+    # ------------------- 步骤 3: 3D 卡尔曼滤波 (新增) -------------------
+    pts3D_filtered = apply_3d_kalman(pts3D_original, 
+                                     proc_noise_coef=p_coef_3d, 
+                                     meas_noise_coef=m_coef_3d)
     
-    df_3d = pd.DataFrame(pts3D, columns=['X', 'Y', 'Z'])
+    df_3d = pd.DataFrame(pts3D_filtered, columns=['X', 'Y', 'Z'])
     df_3d['frame'] = cam_front.loc[valid, 'frame'].values
+
+    # 保存滤波后的 3D 数据
+    if save:
+        output_path = os.path.join(filtered_data_folder, f"{participant}_3d_filtered.csv")
+        df_3d.to_csv(output_path, index=False)
+        print(f"Filtered 3D trajectory successfully saved to {output_path}")
 
     return df_3d
 
@@ -186,3 +207,4 @@ def plot_3d_data(df_3d, participant):
     plt.title(f'X-Z Trajectory for {participant}')
     plt.legend()
     plt.show()
+
