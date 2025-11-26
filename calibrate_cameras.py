@@ -56,8 +56,9 @@ def calibrate_camera(images_path, camera_name="camera", display=False):
         front_pts.append(corners_front)
 
     # 3d point in real world space
+    square_size = 0.046   # meter
     pattern_points = np.zeros((np.prod(CHESS_PATTERN_SIZE), 3), np.float32)
-    pattern_points[:, :2] = np.indices(CHESS_PATTERN_SIZE).T.reshape(-1, 2)
+    pattern_points[:, :2] = np.indices(CHESS_PATTERN_SIZE).T.reshape(-1, 2) * square_size
     pattern_points = [pattern_points] * len(side_imgs)
 
     err, K_front, D_front, K_side, D_side, R_m, T_m, E_m, F_m = cv2.stereoCalibrate(pattern_points, 

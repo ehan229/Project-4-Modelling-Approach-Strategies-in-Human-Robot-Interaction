@@ -70,3 +70,7 @@ also the conditions included in the processed CSV files are fewer than those ava
 
 尝试以robot坐标为(0,0,0)跑出各种需要extract的features，
 然后我们的设定是p1是一直站在左边的，虽然视频里面p09-02 p06-03有他侧开的片段，但是我们是相当于直接固定p1的3D坐标去做后面那些特征提取
+
+改analyse_video.py中
+试图把逻辑改成按照前几十帧的movement得分来区分p1和p2，不过结果不好，因为p1离镜头近gitter大所以没办法，movement天然分更高
+再改成按box高度区分p1和p2

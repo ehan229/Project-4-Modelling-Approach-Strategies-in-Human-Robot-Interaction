@@ -197,7 +197,7 @@ def plot_3d_data(df_3d, participant):
     plt.plot(df_3d['Z'].iloc[-1], df_3d['X'].iloc[-1], 'ro', label='End')
     
     # Add circle at camera position
-    circle = plt.Circle((43, -7), 10, color='k', fill=False)
+    circle = plt.Circle((1.978, -0.322), 0.46, color='k', fill=False) # (43, -7), 10 before scaling
     plt.gca().add_artist(circle)
 
     plt.axis('equal')
