@@ -146,48 +146,105 @@ def plot_2D_data(pts_side, pts_side_filtered, pts_front, pts_front_filtered):
     plt.tight_layout()
     plt.show()
 
-def process_3d_data(participant, data_folder, filtered_data_folder, p_coef_3d=0.001, m_coef_3d=0.1, save=True):
-    # Load filtered data if available, otherwise use original data
-    if os.path.exists(os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv")):
-        cam_side = pd.read_csv(os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv"))
-        cam_front = pd.read_csv(os.path.join(filtered_data_folder, f"{participant}_front_filtered.csv"))
+# def process_3d_data(participant, data_folder, filtered_data_folder, p_coef_3d=0.001, m_coef_3d=0.1, save=True):
+#     # Load filtered data if available, otherwise use original data
+#     if os.path.exists(os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv")):
+#         cam_side = pd.read_csv(os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv"))
+#         cam_front = pd.read_csv(os.path.join(filtered_data_folder, f"{participant}_front_filtered.csv"))
+#     else:
+#         cam_side = pd.read_csv(os.path.join(data_folder, f"{participant}_side_people.csv"))
+#         cam_front = pd.read_csv(os.path.join(data_folder, f"{participant}_front_people.csv"))
+    
+#     # Get valid points
+#     valid = ~(cam_side[['xc','yc']].isna().any(axis=1) | cam_front[['xc','yc']].isna().any(axis=1))
+    
+#     if not valid.any():
+#         print("No valid points found in the data")
+#         return
+    
+#     # Get points and undistort
+#     pts_side = undistort_points(cam_side.loc[valid, ['xc','yc']].values, K_SIDE, DIST_SIDE)
+#     pts_front = undistort_points(cam_front.loc[valid, ['xc','yc']].values, K_FRONT, DIST_FRONT)
+    
+#     # Set up camera matrices for triangulation, use front camera as origin. 
+#     P_front = K_FRONT @ np.hstack((np.eye(3), np.zeros((3,1))))
+#     P_side = K_SIDE @ np.hstack((R_m, T_m))
+    
+#     pts4D = cv2.triangulatePoints(P_front, P_side, pts_front.T, pts_side.T)
+#     pts3D_original = (pts4D[:3] / pts4D[3]).T
+
+#     # ------------------- 步骤 3: 3D 卡尔曼滤波 (新增) -------------------
+#     pts3D_filtered = apply_3d_kalman(pts3D_original, 
+#                                      proc_noise_coef=p_coef_3d, 
+#                                      meas_noise_coef=m_coef_3d)
+    
+#     df_3d = pd.DataFrame(pts3D_filtered, columns=['X', 'Y', 'Z'])
+#     df_3d['frame'] = cam_front.loc[valid, 'frame'].values
+
+#     # 保存滤波后的 3D 数据
+#     if save:
+#         output_path = os.path.join(filtered_data_folder, f"{participant}_3d_filtered.csv")
+#         df_3d.to_csv(output_path, index=False)
+#         print(f"Filtered 3D trajectory successfully saved to {output_path}")
+
+#     return df_3d
+
+
+
+def process_3d_data(participant, data_folder, filtered_data_folder, save=True):
+
+    # ---- Step 1: Load 2D filtered data if available ----
+    side_filt_path = os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv")
+    front_filt_path = os.path.join(filtered_data_folder, f"{participant}_front_filtered.csv")
+
+    if os.path.exists(side_filt_path) and os.path.exists(front_filt_path):
+        cam_side = pd.read_csv(side_filt_path)
+        cam_front = pd.read_csv(front_filt_path)
     else:
         cam_side = pd.read_csv(os.path.join(data_folder, f"{participant}_side_people.csv"))
         cam_front = pd.read_csv(os.path.join(data_folder, f"{participant}_front_people.csv"))
     
-    # Get valid points
-    valid = ~(cam_side[['xc','yc']].isna().any(axis=1) | cam_front[['xc','yc']].isna().any(axis=1))
+    # ---- Step 2: Identify valid rows (no NaN) ----
+    valid = ~(cam_side[['xc','yc']].isna().any(axis=1) |
+              cam_front[['xc','yc']].isna().any(axis=1))
     
     if not valid.any():
-        print("No valid points found in the data")
-        return
+        print("No valid points found in the data.")
+        return None
     
-    # Get points and undistort
-    pts_side = undistort_points(cam_side.loc[valid, ['xc','yc']].values, K_SIDE, DIST_SIDE)
-    pts_front = undistort_points(cam_front.loc[valid, ['xc','yc']].values, K_FRONT, DIST_FRONT)
+    # ---- Step 3: Undistort 2D points ----
+    pts_side = undistort_points(cam_side.loc[valid, ['xc','yc']].values, 
+                                K_SIDE, DIST_SIDE)
+    pts_front = undistort_points(cam_front.loc[valid, ['xc','yc']].values, 
+                                 K_FRONT, DIST_FRONT)
     
-    # Set up camera matrices for triangulation, use front camera as origin. 
+    # ---- Step 4: Triangulate (no 3D Kalman smoothing) ----
     P_front = K_FRONT @ np.hstack((np.eye(3), np.zeros((3,1))))
-    P_side = K_SIDE @ np.hstack((R_m, T_m))
-    
-    pts4D = cv2.triangulatePoints(P_front, P_side, pts_front.T, pts_side.T)
-    pts3D_original = (pts4D[:3] / pts4D[3]).T
+    P_side  = K_SIDE  @ np.hstack((R_m, T_m))
 
-    # ------------------- 步骤 3: 3D 卡尔曼滤波 (新增) -------------------
-    pts3D_filtered = apply_3d_kalman(pts3D_original, 
-                                     proc_noise_coef=p_coef_3d, 
-                                     meas_noise_coef=m_coef_3d)
-    
-    df_3d = pd.DataFrame(pts3D_filtered, columns=['X', 'Y', 'Z'])
+    pts4D = cv2.triangulatePoints(P_front, P_side,
+                                  pts_front.T, pts_side.T)
+    pts3D = (pts4D[:3] / pts4D[3]).T   # convert from homogeneous
+
+    # ---- Step 5: Save to dataframe ----
+    df_3d = pd.DataFrame(pts3D, columns=['X', 'Y', 'Z'])
     df_3d['frame'] = cam_front.loc[valid, 'frame'].values
 
-    # 保存滤波后的 3D 数据
+    # ---- Step 6: Save CSV ----
     if save:
-        output_path = os.path.join(filtered_data_folder, f"{participant}_3d_filtered.csv")
+        output_path = os.path.join(filtered_data_folder,
+                                   f"{participant}_3d_nofilter.csv")
         df_3d.to_csv(output_path, index=False)
-        print(f"Filtered 3D trajectory successfully saved to {output_path}")
+        print(f"3D trajectory (no filter) saved to: {output_path}")
+
+        # ---- DEBUG: Verify saved values match raw triangulation ----
+        df_check = pd.read_csv(output_path)
+        print(f"[DEBUG] Saved ΔZ (first 10): {np.diff(df_check['Z'].values)[:10]}")
+        print(f"[DEBUG] Saved ΔX (first 10): {np.diff(df_check['X'].values)[:10]}")
 
     return df_3d
+
+
 
 def plot_3d_data(df_3d, participant):
     # Plot X-Z trajectory
