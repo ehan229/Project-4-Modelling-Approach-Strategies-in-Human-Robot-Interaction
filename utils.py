@@ -89,32 +89,42 @@ def process_2d_data(participant, data_folder, filtered_data_folder, p_coef=0.000
     cam_side_csv = f"{participant}_side_people.csv"
     cam_front_csv = f"{participant}_front_people.csv"
     
-    cam_side = pd.read_csv(os.path.join(data_folder, cam_side_csv), header=0, names=["frame", "xc", "yc"])
-    cam_front = pd.read_csv(os.path.join(data_folder, cam_front_csv), header=0, names=["frame", "xc", "yc"])
+    cam_side = pd.read_csv(os.path.join(data_folder, cam_side_csv), header=0, names=["frame", "p1_x", "p1_y", "p2_x", "p2_y"])
+    cam_front = pd.read_csv(os.path.join(data_folder, cam_front_csv), header=0, names=["frame", "p1_x", "p1_y", "p2_x", "p2_y"])
     
     assert len(cam_side) == len(cam_front), "Side and Front camera data must have the same number of frames"
     
-    valid = ~(cam_side[['xc','yc']].isna().any(axis=1) | cam_front[['xc','yc']].isna().any(axis=1))
+    valid = ~(cam_side[['p1_x','p1_y', 'p2_x', 'p2_y']].isna().any(axis=1) | cam_front[['p1_x','p1_y', 'p2_x', 'p2_y']].isna().any(axis=1))
     
-    # Smooth data points
-    pts_side = undistort_points(cam_side.loc[valid, ['xc','yc']].values, K_SIDE, DIST_SIDE)
-    pts_side_filtered = apply_2d_kalman(pts_side, proc_noise_coef=p_coef, meas_noise_coef=m_coef)
+    # Smooth data points for P1 and P2
+    pts_side_p1 = undistort_points(cam_side.loc[valid, ['p1_x','p1_y']].values, K_SIDE, DIST_SIDE)
+    pts_side_p1_filtered = apply_2d_kalman(pts_side_p1, proc_noise_coef=p_coef, meas_noise_coef=m_coef)
     
-    pts_front = undistort_points(cam_front.loc[valid, ['xc','yc']].values, K_FRONT, DIST_FRONT)
-    pts_front_filtered = apply_2d_kalman(pts_front, proc_noise_coef=p_coef, meas_noise_coef=m_coef)
+    pts_front_p1 = undistort_points(cam_front.loc[valid, ['p1_x','p1_y']].values, K_FRONT, DIST_FRONT)
+    pts_front_p1_filtered = apply_2d_kalman(pts_front_p1, proc_noise_coef=p_coef, meas_noise_coef=m_coef)
+    
+    pts_side_p2 = undistort_points(cam_side.loc[valid, ['p2_x','p2_y']].values, K_SIDE, DIST_SIDE)
+    pts_side_p2_filtered = apply_2d_kalman(pts_side_p2, proc_noise_coef=p_coef, meas_noise_coef=m_coef)
+    
+    pts_front_p2 = undistort_points(cam_front.loc[valid, ['p2_x','p2_y']].values, K_FRONT, DIST_FRONT)
+    pts_front_p2_filtered = apply_2d_kalman(pts_front_p2, proc_noise_coef=p_coef, meas_noise_coef=m_coef)
     
     # Save filtered data if requested
     if save:
         side_filtered_df = cam_side.copy()
         front_filtered_df = cam_front.copy()
         
-        side_filtered_df.loc[valid, ['xc', 'yc']] = pts_side_filtered
-        front_filtered_df.loc[valid, ['xc', 'yc']] = pts_front_filtered
+        side_filtered_df.loc[valid, ['p1_x', 'p1_y']] = pts_side_p1_filtered
+        side_filtered_df.loc[valid, ['p2_x', 'p2_y']] = pts_side_p2_filtered
+        
+        front_filtered_df.loc[valid, ['p1_x', 'p1_y']] = pts_front_p1_filtered
+        front_filtered_df.loc[valid, ['p2_x', 'p2_y']] = pts_front_p2_filtered
         
         side_filtered_df.to_csv(os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv"), index=False)
         front_filtered_df.to_csv(os.path.join(filtered_data_folder, f"{participant}_front_filtered.csv"), index=False)
 
-    return pts_side, pts_side_filtered, pts_front, pts_front_filtered
+    return pts_side_p1, pts_side_p1_filtered, pts_front_p1, pts_front_p1_filtered, pts_side_p2, pts_side_p2_filtered, pts_front_p2, pts_front_p2_filtered
+
 
 def plot_2D_data(pts_side, pts_side_filtered, pts_front, pts_front_filtered):
 
@@ -192,7 +202,6 @@ def plot_2D_data(pts_side, pts_side_filtered, pts_front, pts_front_filtered):
 
 
 def process_3d_data(participant, data_folder, filtered_data_folder, save=True):
-
     # ---- Step 1: Load 2D filtered data if available ----
     side_filt_path = os.path.join(filtered_data_folder, f"{participant}_side_filtered.csv")
     front_filt_path = os.path.join(filtered_data_folder, f"{participant}_front_filtered.csv")
@@ -205,44 +214,52 @@ def process_3d_data(participant, data_folder, filtered_data_folder, save=True):
         cam_front = pd.read_csv(os.path.join(data_folder, f"{participant}_front_people.csv"))
     
     # ---- Step 2: Identify valid rows (no NaN) ----
-    valid = ~(cam_side[['xc','yc']].isna().any(axis=1) |
-              cam_front[['xc','yc']].isna().any(axis=1))
+    valid = ~(cam_side[['p1_x','p1_y', 'p2_x', 'p2_y']].isna().any(axis=1) |
+              cam_front[['p1_x','p1_y', 'p2_x', 'p2_y']].isna().any(axis=1))
     
     if not valid.any():
         print("No valid points found in the data.")
         return None
     
-    # ---- Step 3: Undistort 2D points ----
-    pts_side = undistort_points(cam_side.loc[valid, ['xc','yc']].values, 
-                                K_SIDE, DIST_SIDE)
-    pts_front = undistort_points(cam_front.loc[valid, ['xc','yc']].values, 
-                                 K_FRONT, DIST_FRONT)
+    # ---- Step 3: Undistort 2D points for P1 and P2 ----
+    pts_side_p1 = undistort_points(cam_side.loc[valid, ['p1_x','p1_y']].values, K_SIDE, DIST_SIDE)
+    pts_front_p1 = undistort_points(cam_front.loc[valid, ['p1_x','p1_y']].values, K_FRONT, DIST_FRONT)
     
-    # ---- Step 4: Triangulate (no 3D Kalman smoothing) ----
+    pts_side_p2 = undistort_points(cam_side.loc[valid, ['p2_x','p2_y']].values, K_SIDE, DIST_SIDE)
+    pts_front_p2 = undistort_points(cam_front.loc[valid, ['p2_x','p2_y']].values, K_FRONT, DIST_FRONT)
+    
+    # ---- Step 4: Triangulate for P1 and P2 ----
     P_front = K_FRONT @ np.hstack((np.eye(3), np.zeros((3,1))))
     P_side  = K_SIDE  @ np.hstack((R_m, T_m))
 
-    pts4D = cv2.triangulatePoints(P_front, P_side,
-                                  pts_front.T, pts_side.T)
-    pts3D = (pts4D[:3] / pts4D[3]).T   # convert from homogeneous
-
+    # Triangulate P1
+    pts4D_p1 = cv2.triangulatePoints(P_front, P_side, pts_front_p1.T, pts_side_p1.T)
+    pts3D_p1 = (pts4D_p1[:3] / pts4D_p1[3]).T   # convert from homogeneous
+    
+    # Triangulate P2
+    pts4D_p2 = cv2.triangulatePoints(P_front, P_side, pts_front_p2.T, pts_side_p2.T)
+    pts3D_p2 = (pts4D_p2[:3] / pts4D_p2[3]).T   # convert from homogeneous
+    
     # ---- Step 5: Save to dataframe ----
-    df_3d = pd.DataFrame(pts3D, columns=['X', 'Y', 'Z'])
-    df_3d['frame'] = cam_front.loc[valid, 'frame'].values
+    df_3d_p1 = pd.DataFrame(pts3D_p1, columns=['X', 'Y', 'Z'])
+    df_3d_p1['frame'] = cam_front.loc[valid, 'frame'].values
+    
+    df_3d_p2 = pd.DataFrame(pts3D_p2, columns=['X', 'Y', 'Z'])
+    df_3d_p2['frame'] = cam_front.loc[valid, 'frame'].values
 
     # ---- Step 6: Save CSV ----
     if save:
-        output_path = os.path.join(filtered_data_folder,
-                                   f"{participant}_3d_nofilter.csv")
-        df_3d.to_csv(output_path, index=False)
-        print(f"3D trajectory (no filter) saved to: {output_path}")
+        output_path_p1 = os.path.join(filtered_data_folder, f"{participant}_3d_p1_nofilter.csv")
+        df_3d_p1.to_csv(output_path_p1, index=False)
+        
+        output_path_p2 = os.path.join(filtered_data_folder, f"{participant}_3d_p2_nofilter.csv")
+        df_3d_p2.to_csv(output_path_p2, index=False)
+        
+        print(f"3D trajectory for P1 saved to: {output_path_p1}")
+        print(f"3D trajectory for P2 saved to: {output_path_p2}")
 
-        # ---- DEBUG: Verify saved values match raw triangulation ----
-        df_check = pd.read_csv(output_path)
-        print(f"[DEBUG] Saved ΔZ (first 10): {np.diff(df_check['Z'].values)[:10]}")
-        print(f"[DEBUG] Saved ΔX (first 10): {np.diff(df_check['X'].values)[:10]}")
+    return df_3d_p1, df_3d_p2
 
-    return df_3d
 
 
 
