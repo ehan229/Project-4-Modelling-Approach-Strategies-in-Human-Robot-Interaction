@@ -8,7 +8,7 @@ from collections import defaultdict
 from tqdm import tqdm
 
 
-SCALE = 0.5           # YOLO / YuNet 使用的缩放比例
+SCALE = 0.5           # for YOLO / YuNet 
 ORIG_W, ORIG_H = 1920, 1080
 
 FACE_SIM_TH = 0.75      # Threshold for considering two faces as the same (0–1)

@@ -97,3 +97,29 @@ week 5
 2025-12-05
 - learn and try data rotation to solve the z coordinate problem
 
+week 6
+
+2025-12-08
+- some initial data analysis and light modeling based on psuedo p1 data
+
+2025-12-09
+- extract p1 tracking data
+- update the p1 & p2 data processing code
+
+2025-12-11
+- write the first draft of the report
+
+week 7
+
+2025-12-15
+- extract features and (mean and max 3d trajectory speed/acc -> frame-level radial velocity/acc; explore the definition of approaching phases for our project)
+
+2025-12-16
+- do the exploratory data analysis and make sure it aligns with our research question
+
+2025-12-17
+- results and discussion
+
+2025-12-18
+- arrange a more clear structure for the report and fill the results and discussion in
+

@@ -78,7 +78,7 @@ def process_videos(videos_folder, output_folder, yolo_model_path, yunet_model_pa
                                     else:
                                         xc, yc = np.nan, np.nan
                                 else:
-                                    # Check that new coordinates don't jump around 就是说检测到的一个物体每帧之间不能跳太远，是个正常的诊断逻辑，问题还是那个id咬死=2的那个逻辑，我现在就想不明白为什么这个逻辑还能跑出来数据
+                                    # Check that new coordinates don't jump around
                                     distance = np.sqrt((xc - xc_prev)**2 + (yc - yc_prev)**2)
                                     if distance < jump_threshold:
                                         xc_prev, yc_prev = xc, yc
