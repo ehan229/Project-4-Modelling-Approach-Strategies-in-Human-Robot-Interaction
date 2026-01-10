@@ -21,8 +21,6 @@ Using synchronized multi-view video, the pipeline reconstructs 3D trajectories o
 │   ├── approach_dynamics_clean.csv# Cleaned & smoothed frame-level data
 │   └── phase_level_features.csv   # Trial-level phase features
 │
-├── test/                          # (purpose to be clarified)
-│
 ├── analyse_videos.py              # Main video analysis script
 ├── analyse_videos_v0.py           # Earlier / deprecated version
 ├── analyse_test.ipynb             # Exploratory analysis notebook
